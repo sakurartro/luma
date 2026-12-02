@@ -3,6 +3,7 @@ import { AgentRow, AppItem, FileItem, SettingField, SettingsPage, ThemeOption } 
 import { ModeButton, ProgressBar } from "widgets.slint";
 import { AppsView } from "views/apps.slint";
 import { FilesView } from "views/files.slint";
+import { QuickView } from "views/quicklook.slint";
 import { PowerView } from "views/power.slint";
 import { MixedView } from "views/mixed.slint";
 import { SettingsView } from "views/settings.slint";
@@ -88,6 +89,7 @@ export component MainWindow inherits Window {
     property <length> tip-y;
     property <length> tip-h;
     changed mode => {
+        root.close-quicklook();
         root.tip-sel = -1;
         root.web-menu-open = false;
         root.web-row-selected = false;
@@ -100,7 +102,26 @@ export component MainWindow inherits Window {
     // Leaving an item clears sel (-1), so a pointer exiting the window leaves
     // no highlight; arrows then start from the first item again.
     property <int> hover-idx: -1;
+
+    in-out property <bool> quick-open: false;
+    property <FileItem> quick-file;
+    in property <image> quick-image;
+    in property <string> quick-error;
+    callback preview-photo(string);
+    function show-quicklook() {
+        if root.sel < 0 || root.sel >= root.files.length { return; }
+        root.quick-file = root.files[root.sel];
+        root.quick-open = true;
+        root.tip-sel = -1;
+        root.preview-photo(root.quick-file.path);
+    }
+    function close-quicklook() {
+        if !root.quick-open { return; }
+        root.quick-open = false;
+        root.preview-photo("");
+    }
     function hover-tip(hover: bool, idx: int, name: string, x: length, y: length, h: length) {
+        if root.quick-open { return; }
         if hover {
             root.web-row-selected = false;
             root.hover-idx = idx;
@@ -209,6 +230,7 @@ export component MainWindow inherits Window {
     }
 
     public function focus-input() {
+        root.close-quicklook();
         search-input.focus();
     }
     function back-settings-page() {
@@ -267,10 +289,39 @@ export component MainWindow inherits Window {
     default-font-family: "JetBrainsMono Nerd Font";
 
     FocusScope {
+        capture-key-pressed(event) => {
+            if event.text == " " && !event.modifiers.control && !event.modifiers.alt
+                && !event.modifiers.shift && !root.web-menu-open {
+                if root.quick-open {
+                    if !event.repeat { root.close-quicklook(); }
+                    return accept;
+                }
+                if (root.mode == 2 || root.mode == 4)
+                    && root.sel >= 0 && root.sel < root.files.length
+                    && root.files[root.sel].kind == 8 {
+                    if !event.repeat { root.show-quicklook(); }
+                    return accept;
+                }
+            }
+            if root.quick-open && (event.text == Key.LeftArrow || event.text == Key.RightArrow
+                || event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                root.move-sel((event.text == Key.LeftArrow || event.text == Key.UpArrow ? -1 : 1)
+                    * (event.text == Key.UpArrow || event.text == Key.DownArrow ? root.cols : 1));
+                if root.sel >= 0 && root.sel < root.files.length
+                    && root.files[root.sel].path != root.quick-file.path {
+                    root.show-quicklook();
+                }
+                return accept;
+            }
+            reject
+        }
+
         KeyBinding {
             keys: @keys(Escape);
             activated => {
-                if root.web-menu-open {
+                if root.quick-open {
+                    root.close-quicklook();
+                } else if root.web-menu-open {
                     root.web-menu-open = false;
                 } else if root.mode == 5 && root.settings-page != SettingsPage.overview {
                     root.back-settings-page();
@@ -299,6 +350,8 @@ export component MainWindow inherits Window {
             keys: @keys(Alt + "4");
             activated => { root.activate-mode(5); }
         }
+
+
 
         KeyBinding {
             keys: @keys(Control + ",");
@@ -396,6 +449,7 @@ export component MainWindow inherits Window {
                                 return reject;
                             }
                             edited => {
+                                root.close-quicklook();
                                 root.web-menu-open = false;
                                 root.web-row-selected = false;
                                 // any edit drops the preview together with its marker text
@@ -586,7 +640,6 @@ if root.input-text == "": Text {
                         label: root.clip-label;
                         percent: root.clip-percent;
                     }
-
                     if root.mode == 1: AppsView {
                         apps: root.apps;
                         categories: root.categories;
@@ -601,18 +654,31 @@ if root.input-text == "": Text {
                         hover-tip(hover, idx, name, x, y, h) => { root.hover-tip(hover, idx, name, x, y, h); }
                     }
 
-                    if root.mode == 2 || root.mode == 4: FilesView {
-                        files: root.files;
-                        input-text: root.input-text;
-                        files-sort <=> root.files-sort;
-                        sel <=> root.sel;
-                        cols <=> root.cols;
-                        tip-sel <=> root.tip-sel;
-                        show_files => { root.show_files(); }
-                        search_files(query) => { root.search_files(query); }
-                        open-file(file) => { root.open-file(file); }
-                        hide-window => { root.hide-window(); }
-                        hover-tip(hover, idx, name, x, y, h) => { root.hover-tip(hover, idx, name, x, y, h); }
+                    if root.mode == 2 || root.mode == 4: Rectangle {
+                        vertical-stretch: 1;
+                        FilesView {
+                            width: parent.width;
+                            height: parent.height;
+                            visible: !root.quick-open;
+                            files: root.files;
+                            input-text: root.input-text;
+                            files-sort <=> root.files-sort;
+                            sel <=> root.sel;
+                            cols <=> root.cols;
+                            tip-sel <=> root.tip-sel;
+                            show_files => { root.show_files(); }
+                            search_files(query) => { root.search_files(query); }
+                            open-file(file) => { root.open-file(file); }
+                            hide-window => { root.hide-window(); }
+                            hover-tip(hover, idx, name, x, y, h) => { root.hover-tip(hover, idx, name, x, y, h); }
+                        }
+                        if root.quick-open: QuickView {
+                            width: parent.width;
+                            height: parent.height;
+                            file: root.quick-file;
+                            photo: root.quick-image;
+                            error: root.quick-error;
+                        }
                     }
 
                     if root.mode == 3: PowerView {

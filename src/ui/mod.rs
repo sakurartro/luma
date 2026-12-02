@@ -1,14 +1,15 @@
 mod apps;
 mod files;
 mod power;
+mod quicklook;
 mod search;
 mod settings;
 mod web_search;
 
+use crate::MainWindow;
 use crate::backend::apps::apps_search::App;
 use crate::backend::apps::db_init::DbState;
 use crate::backend::files::files_search::FileEntry;
-use crate::MainWindow;
 use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
 use std::cell::{Cell, RefCell};
@@ -37,7 +38,9 @@ struct Ctx {
 // query) needs the event loop to wake up; firing timers does that. Poke until
 // the winit window materializes or give up.
 fn poke_window_materialization(weak_window: slint::Weak<MainWindow>, tries: u32) {
-    let Some(window) = weak_window.upgrade() else { return };
+    let Some(window) = weak_window.upgrade() else {
+        return;
+    };
     if window.window().has_winit_window() || tries == 0 {
         return;
     }
@@ -68,7 +71,10 @@ pub fn hide_window(window: &MainWindow, visible: &Cell<bool>) {
 
 // On failure db_state comes back so the next toggle can retry the whole
 // init instead of dropping the connection for good.
-pub fn create_ui(db_state: DbState, visible: Rc<Cell<bool>>) -> Result<MainWindow, (anyhow::Error, DbState)> {
+pub fn create_ui(
+    db_state: DbState,
+    visible: Rc<Cell<bool>>,
+) -> Result<MainWindow, (anyhow::Error, DbState)> {
     let main_window = match MainWindow::new() {
         Ok(window) => window,
         Err(err) => return Err((anyhow::Error::from(err), db_state)),
@@ -89,6 +95,7 @@ pub fn create_ui(db_state: DbState, visible: Rc<Cell<bool>>) -> Result<MainWindo
     settings::apply_settings(&main_window, &crate::backend::settings::load(), &ctx);
 
     power::wire(&main_window);
+    quicklook::wire(&main_window);
     apps::wire(&main_window, &ctx, db_state);
     files::wire(&main_window, &ctx);
     search::wire(&main_window, &ctx);
