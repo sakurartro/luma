@@ -9,8 +9,6 @@ jobs:
     # Oldest supported glibc (2.35, Mint 21 / Debian 12): the binary needs at most the
     # glibc it was built against. ONNX Runtime is downloaded at runtime, not linked.
     runs-on: ubuntu-22.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -31,9 +29,57 @@ jobs:
           sha256sum "$ARTIFACT" > "$ARTIFACT.sha256"
           echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
 
-      - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@v2
+      - name: Upload Linux release files
+        uses: actions/upload-artifact@v4
         with:
-          files: |
+          name: linux-release
+          path: |
             ${{ env.ARTIFACT }}
             ${{ env.ARTIFACT }}.sha256
+          if-no-files-found: error
+
+  build-nixos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+
+      - name: Build native NixOS package
+        run: nix build .#luma --print-build-logs
+
+      - name: Prepare NixOS release binary
+        run: |
+          cp result/bin/.luma-wrapped luma-x86_64-nixos
+          sha256sum luma-x86_64-nixos > luma-x86_64-nixos.sha256
+
+      - name: Upload NixOS release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixos-release
+          path: |
+            luma-x86_64-nixos
+            luma-x86_64-nixos.sha256
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, build-nixos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-release'
+          merge-multiple: true
+          path: release
+
+      - name: Publish both binaries to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            release/luma-x86_64
+            release/luma-x86_64.sha256
+            release/luma-x86_64-nixos
+            release/luma-x86_64-nixos.sha256
