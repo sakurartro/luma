@@ -5,12 +5,13 @@ use super::frames::{self, ffmpeg_available};
 use super::speech::{ensure_model, SpeechModels};
 use crate::backend::apps::db_init::open_conn;
 use crate::backend::files::clip::{CLIP_DONE, ONNX_LOCK};
+use crate::backend::files::db_service::file_is_current;
 use crate::backend::files::files_search::SCAN_COMPLETE;
 use crate::backend::files::ocr::OCR_PASS_DONE;
 use crate::backend::files::video;
 use crate::backend::settings::Settings;
 use anyhow::Result;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, TransactionBehavior};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -30,7 +31,10 @@ static MAX_SEC: OnceLock<f64> = OnceLock::new();
 
 // Replaces the file's segments and marks it done at `mtime`.
 fn save(conn: &mut Connection, path: &str, mtime: i64, segments: &[(f64, String)]) -> Result<()> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if !file_is_current(&tx, path, mtime)? {
+        return Ok(());
+    }
     tx.execute("DELETE FROM speech_fts WHERE file_path = ?1", [path])?;
     {
         let mut stmt = tx.prepare("INSERT INTO speech_fts (file_path, t_sec, body) VALUES (?1, ?2, ?3)")?;
@@ -79,9 +83,8 @@ fn recognize_video(models: &mut SpeechModels, path: &str, max_sec: f64) -> Vec<(
 }
 
 /// Start the worker in the background; gated by `video` and `video_speech`
-/// (off = no model, no RAM, no CPU). The model is downloaded on first
-/// enable. No-op without ffmpeg.
-pub fn start_indexing(st: &Settings) {
+/// settings, ffmpeg availability and the result of startup asset preparation.
+pub fn start_indexing(st: &Settings, models_ready: bool) {
     if !st.video || !st.video_speech {
         return;
     }
@@ -91,7 +94,9 @@ pub fn start_indexing(st: &Settings) {
     }
     let _ = MAX_SEC.set(st.video_speech_max_min as f64 * 60.0);
     SPEECH_ON.store(true, Ordering::Relaxed);
-    std::thread::spawn(|| index_pass(false));
+    if models_ready {
+        std::thread::spawn(|| index_pass(false));
+    }
 }
 
 /// Whether the `video_speech` setting was on at startup: speech hits are searched.
@@ -146,7 +151,7 @@ fn index_pass(rerun: bool) {
     if total == 0 && rerun {
         return;
     }
-    if !ensure_model() {
+    if rerun && !ensure_model() {
         return;
     }
     let Some(mut models) = SpeechModels::load() else { return };

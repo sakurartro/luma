@@ -11,8 +11,14 @@ pub mod watcher;
 // ort allows one Environment per process; clip and ocr share it.
 pub(crate) fn ort_env() -> Option<ort::environment::Environment> {
     static ENV: std::sync::OnceLock<Option<ort::environment::Environment>> = std::sync::OnceLock::new();
-    ENV.get_or_init(|| ort::environment::init().build().map_err(|e| eprintln!("ort init failed: {e}")).ok())
-        .clone()
+    ENV.get_or_init(|| init_ort().map_err(|e| eprintln!("ort init failed: {e:#}")).ok()).clone()
+}
+
+// init_from returns an error on a bad path where plain init() would panic.
+fn init_ort() -> anyhow::Result<ort::environment::Environment> {
+    let lib = download::ort_library()
+        .ok_or_else(|| anyhow::anyhow!("onnxruntime library unavailable (download failed, retried on next start)"))?;
+    Ok(ort::init_from(lib)?.build()?)
 }
 
 #[cfg(test)]

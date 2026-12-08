@@ -28,8 +28,8 @@ Both at 3x speed. <a href="#for-ai-agents">More on agents</a>.</sub>
 curl -fsSL https://raw.githubusercontent.com/sakurartro/luma/main/install.sh | sh
 ```
 
-The script downloads the binary into `~/.local/bin` (or a path of your choice: `... | sh -s /usr/local/bin`).
-To update later: `luma update` (installs the latest release next to the current binary if it is newer).
+The script installs `luma` into `~/.local/bin` (or a path of your choice with
+`sh -s /usr/local/bin`).
 
 ## Setup
 
@@ -43,8 +43,7 @@ acts the same. A cold start without the flag opens the window right away.
 
 ### Hyprland
 
-**Keybind** — stock in `~/.config/hypr/hyprland.conf`; Omarchy (which does
-not read `hyprland.conf`; the entry point is the Lua file) in
+**Keybind** — stock in `~/.config/hypr/hyprland.conf`; Lua version in
 `~/.config/hypr/bindings.lua`:
 
 ```ini
@@ -56,16 +55,18 @@ hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("luma --toggle"))
 ```
 
 **Floating window** for the app id `luma-rust` (Wayland apps cannot request
-floating themselves — the compositor decides) — stock:
+floating themselves — the compositor decides):
+
+Hyprland in `~/.config/hypr/hyprland.conf`
 
 ```ini
 windowrule = float, class:^(luma-rust)$
 ```
 
-Omarchy in `~/.config/hypr/hyprland.lua`:
+Hyprland(lua) in `~/.config/hypr/hyprland.lua`:
 
 ```lua
-o.window("^(luma-rust)$", { float = true, center = true })
+hl.window_rule({ match = { class = "^(luma-rust)$" }, float = true, center = true })
 ```
 
 Reload afterwards: `hyprctl reload`.
@@ -126,6 +127,7 @@ Transparency on X11 requires a compositor — GNOME and KDE ship one by default.
 - Separate views for apps, files, photos and settings (`Alt+1`…`Alt+4`)
 - File type icons and cached photo thumbnails in the files grid
 - File index with a background watcher and scan progress
+- Quick look for images on Space
 
 **System**
 - Power menu — shutdown, reboot, suspend, lock (power button in the bottom bar)
@@ -173,7 +175,7 @@ that teaches an agent to use them.
 
 ## Privacy
 
-Nothing leaves your machine except two things you can turn off: the model download
+Nothing leaves your machine except two things you can turn off: the model and ONNX Runtime download
 (`semantic` / `ocr` / `video_speech`, once) and exchange rates for `100 usd to eur` (`currency`, cached for
 an hour). Photos, thumbnails, the index and agent queries stay local.
 
@@ -205,7 +207,7 @@ falls back to defaults and is kept.
 | `search_dirs` | `~/Documents` `~/Pictures` `~/Desktop` | Folders indexed for file search |
 | `hide_patterns` | `["."]` | File name prefixes to hide from results (dotfiles). Hidden files are still indexed; use `exclude_dirs` to keep a folder out of the index |
 | `exclude_dirs` | `[]` | Folders inside `search_dirs` that are never scanned, watched or fed to semantic/OCR indexing, e.g. `["~/Pictures/private"]` |
-| `semantic` | `false` | Photo search by meaning (CLIP, English queries). Downloads ~154 MB of models, indexes photos in the background |
+| `semantic` | `false` | Photo search by meaning (CLIP, English queries). Downloads ~154 MB of models plus the ONNX Runtime library (~23 MB, shared by `ocr` and `video_speech`), indexes photos in the background |
 | `ocr` | `false` | Image search by the text on them (PaddleOCR, English). Downloads ~12 MB of models, runs after semantic indexing |
 | `docs` | `false` | Search inside document contents (txt, md, pdf, docx…). Text goes into the local db. Limits `docs_max_file_mb`, `docs_max_text_kb`, `docs_max_pdf_pages` are tunable in settings.json |
 | `video` | `false` | Search inside videos (mp4, mkv, webm, avi, mov) by a few frames per video: by meaning with `semantic`, by on-screen text with `ocr`. Needs `ffmpeg` and `ffprobe` in `PATH`. `video_frame_every_sec` (10) and `video_max_frames` (32, at least 4 are taken) set the sampling. A hit shows the time in the video, e.g. `at 1:42` |
@@ -272,7 +274,7 @@ Light:
 
 ## Requirements
 
-- Linux (glibc 2.39+ — Ubuntu 24.04, Fedora 40+, Arch; the ONNX runtime of the semantic search sets this floor)
+- Linux (glibc 2.35+ — Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora, Arch)
 - `ffmpeg` and `ffprobe` in `PATH` for video search (`video`); everything else works without them
 - The prebuilt binary links at runtime against libfontconfig, libGL (mesa) and libxkbcommon
 - Power menu uses systemd: `systemctl poweroff|reboot|suspend`; lock is `loginctl lock-session`, so a locker must listen for it (e.g. hypridle with `lock_cmd`)
@@ -291,17 +293,16 @@ Dev packages (Debian/Ubuntu naming): `libxkbcommon-dev libfontconfig1-dev libgl1
 - Wrong or stale thumbnails — delete `~/.cache/luma/thumbs` (regenerated on demand)
 - Stuck hotkey — kill the process or remove `$XDG_RUNTIME_DIR/luma-rust.sock` (or `/tmp/luma-rust-<uid>.sock`)
 - Agent does not see Luma — Luma must be running; `claude mcp list` should show `luma`; with `semantic` / `ocr` off the tools return a hint, not results
-- Logs go to stderr — run Luma from a terminal to see them
+- Logs go to stderr — run Luma
 
-## Update
-```sh
-luma update
-```
+For installations managed by a Nix profile or a system flake, update Luma through
+that profile or flake.
 
 ## Uninstall
 
 ```sh
-rm -f ~/.local/bin/luma ~/.local/bin/luma_rust && rm -rf ~/.config/luma ~/.cache/luma
+rm -f ~/.local/bin/luma ~/.local/bin/luma_rust ~/.local/bin/.luma-nix
+rm -rf ~/.config/luma ~/.cache/luma
 ```
 
 `luma_rust` is the old binary name; installs from before the rename keep it as a link.

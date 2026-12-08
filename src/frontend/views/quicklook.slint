@@ -1,0 +1,36 @@
+import { Theme } from "../theme.slint";
+import { FileItem } from "../types.slint";
+
+export component QuickView {
+    in property <FileItem> file;
+    in property <image> photo;
+    in property <string> error;
+    vertical-stretch: 1;
+
+    VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            vertical-stretch: 1;
+            Image {
+                source: root.photo;
+                width: parent.width;
+                height: parent.height;
+                image-fit: contain;
+            }
+            if root.photo.width == 0: Text {
+                text: root.error != "" ? root.error : "Loading...";
+                color: Theme.text-dim;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        Text {
+            text: root.file.name;
+            color: Theme.text;
+            font-size: 13px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
