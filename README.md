@@ -28,8 +28,8 @@ Both at 3x speed. <a href="#for-ai-agents">More on agents</a>.</sub>
 curl -fsSL https://raw.githubusercontent.com/sakurartro/luma/main/install.sh | sh
 ```
 
-The script downloads the binary into `~/.local/bin` (or a path of your choice: `... | sh -s /usr/local/bin`).
-To update later: `luma update` (installs the latest release next to the current binary if it is newer).
+The script installs `luma` into `~/.local/bin` (or a path of your choice with
+`sh -s /usr/local/bin`).
 
 ## Setup
 
@@ -43,8 +43,7 @@ acts the same. A cold start without the flag opens the window right away.
 
 ### Hyprland
 
-**Keybind** — stock in `~/.config/hypr/hyprland.conf`; Omarchy (which does
-not read `hyprland.conf`; the entry point is the Lua file) in
+**Keybind** — stock in `~/.config/hypr/hyprland.conf`; Lua version in
 `~/.config/hypr/bindings.lua`:
 
 ```ini
@@ -56,16 +55,18 @@ hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("luma --toggle"))
 ```
 
 **Floating window** for the app id `luma-rust` (Wayland apps cannot request
-floating themselves — the compositor decides) — stock:
+floating themselves — the compositor decides):
+
+Hyprland in `~/.config/hypr/hyprland.conf`
 
 ```ini
 windowrule = float, class:^(luma-rust)$
 ```
 
-Omarchy in `~/.config/hypr/hyprland.lua`:
+Hyprland(lua) in `~/.config/hypr/hyprland.lua`:
 
 ```lua
-o.window("^(luma-rust)$", { float = true, center = true })
+hl.window_rule({ match = { class = "^(luma-rust)$" }, float = true, center = true })
 ```
 
 Reload afterwards: `hyprctl reload`.
@@ -126,6 +127,7 @@ Transparency on X11 requires a compositor — GNOME and KDE ship one by default.
 - Separate views for apps, files, photos and settings (`Alt+1`…`Alt+4`)
 - File type icons and cached photo thumbnails in the files grid
 - File index with a background watcher and scan progress
+- Quick look for images on Space
 
 **System**
 - Power menu — shutdown, reboot, suspend, lock (power button in the bottom bar)
@@ -291,17 +293,16 @@ Dev packages (Debian/Ubuntu naming): `libxkbcommon-dev libfontconfig1-dev libgl1
 - Wrong or stale thumbnails — delete `~/.cache/luma/thumbs` (regenerated on demand)
 - Stuck hotkey — kill the process or remove `$XDG_RUNTIME_DIR/luma-rust.sock` (or `/tmp/luma-rust-<uid>.sock`)
 - Agent does not see Luma — Luma must be running; `claude mcp list` should show `luma`; with `semantic` / `ocr` off the tools return a hint, not results
-- Logs go to stderr — run Luma from a terminal to see them
+- Logs go to stderr — run Luma
 
-## Update
-```sh
-luma update
-```
+For installations managed by a Nix profile or a system flake, update Luma through
+that profile or flake.
 
 ## Uninstall
 
 ```sh
-rm -f ~/.local/bin/luma ~/.local/bin/luma_rust && rm -rf ~/.config/luma ~/.cache/luma
+rm -f ~/.local/bin/luma ~/.local/bin/luma_rust ~/.local/bin/.luma-nix
+rm -rf ~/.config/luma ~/.cache/luma
 ```
 
 `luma_rust` is the old binary name; installs from before the rename keep it as a link.
