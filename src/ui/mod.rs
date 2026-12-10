@@ -32,6 +32,7 @@ struct Ctx {
     // Live settings, replaced by the settings menu
     hide_patterns: Rc<RefCell<Vec<String>>>,
     currency: Rc<Cell<bool>>,
+    currency_fallback_url: Rc<RefCell<String>>,
 }
 
 // Deferred window creation (slint waits for the xdg-desktop-portal appearance
@@ -91,6 +92,7 @@ pub fn create_ui(
         last_files_load: Rc::new(Cell::new(None)),
         hide_patterns: Rc::new(RefCell::new(Vec::new())),
         currency: Rc::new(Cell::new(true)),
+        currency_fallback_url: Rc::new(RefCell::new(String::new())),
     };
     settings::apply_settings(&main_window, &crate::backend::settings::load(), &ctx);
 

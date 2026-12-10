@@ -65,6 +65,7 @@ fn apply_colors(window: &MainWindow, colors: [&str; 8]) {
 pub(super) fn apply_settings(window: &MainWindow, st: &Settings, ctx: &Ctx) {
     apply_colors(window, THEME_PRESETS.get(active_theme(st)).map(preset_colors).unwrap_or_else(|| custom_colors(st)));
     ctx.currency.set(st.currency);
+    *ctx.currency_fallback_url.borrow_mut() = st.currency_fallback_url.trim().to_string();
     *ctx.hide_patterns.borrow_mut() = st.hide_patterns.clone();
     web_search::apply(window, &st.web_search_sites);
 }
@@ -76,7 +77,7 @@ const CATEGORIES: &[(&str, &[&str])] = &[
     ("Photos", &["semantic", "ocr"]),
     ("Documents", &["docs", "docs_max_file_mb", "docs_max_text_kb", "docs_max_pdf_pages"]),
     ("Videos", &["video", "video_frame_every_sec", "video_max_frames", "video_speech", "video_speech_max_min"]),
-    ("Calculator", &["currency"]),
+    ("Calculator", &["currency", "currency_fallback_url"]),
 ];
 
 // Set by the Agents buttons, not by hand: no row of its own, not even in "Other".

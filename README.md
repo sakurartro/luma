@@ -177,7 +177,7 @@ that teaches an agent to use them.
 
 Nothing leaves your machine except two things you can turn off: the model and ONNX Runtime download
 (`semantic` / `ocr` / `video_speech`, once) and exchange rates for `100 usd to eur` (`currency`, cached for
-an hour). Photos, thumbnails, the index and agent queries stay local.
+an hour; a second source is asked only if you set `currency_fallback_url`). Photos, thumbnails, the index and agent queries stay local.
 
 ## Usage
 
@@ -214,6 +214,7 @@ falls back to defaults and is kept.
 | `video_speech` | `false` | Also search what is said in videos (needs `video`): Moonshine base speech recognition, English only. Downloads ~66 MB, the heaviest indexing step, runs after `semantic` and `ocr`. Videos longer than `video_speech_max_min` (60) minutes are skipped. Hits show the time and the words around the match |
 | `agent_api` | `false` | Lets agents query Luma (`luma mcp`, `luma query`). Set by Settings → Agents |
 | `currency` | `true` | `100 usd to eur` via open.er-api.com, rates cached for an hour. `false` = no network; the calculator still works |
+| `currency_fallback_url` | `""` | Rates URL asked only when open.er-api.com fails; `{base}` is replaced by the source currency. Empty = no second host is contacted. Any JSON with a `rates` object works, e.g. `https://allratestoday.com/api/compat/frankfurter/latest?base={base}` (about 30 currencies) |
 
 `semantic`, `ocr` and `video_speech` cost nothing while off; turning them off keeps
 the models on disk for later. Turning `video` off drops the video index; `video_speech`
@@ -243,7 +244,8 @@ Full example (the defaults):
   "video_speech": false,
   "video_speech_max_min": 60,
   "agent_api": false,
-  "currency": true
+  "currency": true,
+  "currency_fallback_url": ""
 }
 ```
 

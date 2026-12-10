@@ -80,7 +80,7 @@ fn update_model_progress(window: &MainWindow) {
 }
 
 pub(super) fn wire(main_window: &MainWindow, ctx: &Ctx) {
-    let Ctx { icon_cache, all_apps, all_files, files_db_version, last_files_load, hide_patterns, currency } = ctx;
+    let Ctx { icon_cache, all_apps, all_files, files_db_version, last_files_load, hide_patterns, currency, currency_fallback_url } = ctx;
     main_window.on_search_all({
         let icon_cache = icon_cache.clone();
         let all_apps = all_apps.clone();
@@ -191,6 +191,7 @@ pub(super) fn wire(main_window: &MainWindow, ctx: &Ctx) {
     });
     let weak_query = main_window.as_weak();
     let currency = currency.clone();
+    let currency_fallback_url = currency_fallback_url.clone();
     main_window.on_run_query(move |text| {
         let Some(window) = weak_query.upgrade() else { return };
         let revision = window.get_query_revision().wrapping_add(1);
@@ -205,10 +206,11 @@ pub(super) fn wire(main_window: &MainWindow, ctx: &Ctx) {
         let weak = weak_query.clone();
         let text = text.to_string();
         let currency = currency.get();
+        let currency_fallback_url = currency_fallback_url.borrow().clone();
         std::thread::spawn(move || {
             // Runs on every keystroke: failures (offline, unknown code)
             // go to stderr, the plate just stays empty.
-            let msg = match engine::general_engine(text.clone(), currency) {
+            let msg = match engine::general_engine(text.clone(), currency, &currency_fallback_url) {
                 Ok(out) => out,
                 Err(err) => {
                     eprintln!("query error: {err}");

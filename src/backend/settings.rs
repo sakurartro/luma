@@ -76,6 +76,10 @@ pub struct Settings {
     // no network request is made, the calculator keeps working.
     #[serde(default = "default_currency")]
     pub currency: bool,
+    // Second rates URL, asked only when open.er-api.com fails; "{base}" becomes
+    // the source currency. Empty = no second host is contacted.
+    #[serde(default)]
+    pub currency_fallback_url: String,
     pub web_search_sites: Vec<String>,
 }
 
@@ -147,6 +151,7 @@ impl Default for Settings {
             video_speech_max_min: default_video_speech_max_min(),
             agent_api: false,
             currency: default_currency(),
+            currency_fallback_url: String::new(),
             web_search_sites: Vec::new(),
         }
     }
