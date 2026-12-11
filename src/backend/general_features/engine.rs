@@ -3,9 +3,9 @@ use super::currency;
 use anyhow::Result;
 use regex::Regex;
 
-pub fn general_engine(input: String, currency_enabled: bool) -> Result<String> {
+pub fn general_engine(input: String, currency_enabled: bool, currency_fallback_url: &str) -> Result<String> {
     if currency_enabled && let Some((amount, from, to)) = currency::parse_query(&input) {
-        let data = currency::convert(&from, &to, amount)?;
+        let data = currency::convert(&from, &to, amount, currency_fallback_url)?;
         return Ok(currency::format_result(&to, data.price));
     }
     // Only math characters and at least one binary operator, so "2", "hello" or
@@ -24,7 +24,7 @@ mod tests {
     use super::*;
 
     fn run(input: &str) -> String {
-        general_engine(input.into(), false).unwrap()
+        general_engine(input.into(), false, "").unwrap()
     }
 
     #[test]
